@@ -1,95 +1,62 @@
+import { useState } from "react";
 import Chat from "./Chat";
-// ...
-{activePage === "Chat" && <Chat chat={{ name: "Cahameee" }} />}import { useState, useRef } from "react";
-import "./Chat.css";
+import "./App.css";
 
-export default function Chat({ chat }) {
-  const [msgs, setMsgs] = useState([
-    { id: 1, text: "Machan app eka patta!", me: false, time: "14:30" },
-    { id: 2, text: "Thanks ban ❤️", me: true, time: "14:31" },
-  ]);
-  const [text, setText] = useState("");
-  const [openMenuId, setOpenMenuId] = useState(null);
-  const [showAttach, setShowAttach] = useState(false);
-  const [replyTo, setReplyTo] = useState(null);
-  const docRef = useRef(null);
-  const photoRef = useRef(null);
+export default function App() {
+  const [page, setPage] = useState("Feed");
 
-  const send = (txt, img, docName) => {
-    if (!txt && !img && !docName) return;
-    setMsgs(p => [...p, { id: Date.now(), text: txt, image: img, doc: docName, reply: replyTo?.text, me: true, time: "Now" }]);
-    setText(""); setReplyTo(null); setShowAttach(false); setOpenMenuId(null);
-  };
-
-  const onFile = (e, isPhoto) => {
-    const f = e.target.files[0];
-    if (!f) return;
-    // Error නැතුව වැඩ කරන්න - file එක කෙලින්ම කියවනවා
-    if (f.type.startsWith("image/") || f.type.startsWith("video/")) {
-      const url = URL.createObjectURL(f);
-      send("", url);
-    } else {
-      send("", null, f.name);
-    }
-    e.target.value = ""; // ආයෙත් ඒකම තේරුවත් වැඩ කරන්න
-  };
-
-  const copyMsg = (m) => { navigator.clipboard.writeText(m.text || ""); alert("Copied!"); setOpenMenuId(null); };
-  const deleteMsg = (id) => { setMsgs(p => p.filter(x => x.id !== id)); setOpenMenuId(null); };
+  const posts = [
+    { id: 1, user: "Mahesh Nalin", time: "2h", text: "Hellma App එක දැන් Live! 🔥 https://hellma-app.vercel.app", likes: 128, img: "https://picsum.photos/600/400?1" },
+    { id: 2, user: "Nadeeka", time: "5h", text: "New photo drop 📸", likes: 89, img: "https://picsum.photos/600/400?2" },
+  ];
 
   return (
-    <div className="chat-page">
-      <div className="chat-head"><b>{chat?.name || "Chat"}</b><span>Online</span></div>
+    <div className="hellma">
+      {/* LEFT SIDEBAR */}
+      <div className="sidebar">
+        <h1 className="logo">Hellma</h1>
+        <button className={page==="Feed"?"active":""} onClick={()=>setPage("Feed")}>🏠 Feed</button>
+        <button className={page==="Reels"?"active":""} onClick={()=>setPage("Reels")}>🎬 Reels</button>
+        <button className={page==="Chat"?"active":""} onClick={()=>setPage("Chat")}>💬 Chat (0)</button>
+        <button className={page==="Explore"?"active":""} onClick={()=>setPage("Explore")}>🔍 Explore</button>
+        <button className={page==="Notifications"?"active":""} onClick={()=>setPage("Notifications")}>🔔 Notifications</button>
+        <button className={page==="Profile"?"active":""} onClick={()=>setPage("Profile")}>👤 Profile</button>
+        <button className="create">+ Create</button>
+      </div>
 
-      <div className="chat-body">
-        {msgs.map(m => (
-          <div key={m.id} className={`bubble-wrap ${m.me ? "me" : "other"}`}>
-            <div className={`bubble ${m.me ? "me-b" : "other-b"}`}>
-              {/* මෙන්න තිරය - Tail එක */}
-              <div className="tail"></div>
-              {m.reply && <div className="reply-box">↩ {m.reply}</div>}
-              {m.image && <img src={m.image} alt="" />}
-              {m.doc && <div className="doc">📄 {m.doc}</div>}
-              {m.text && <p>{m.text}</p>}
-              <small>{m.time} ✓✓</small>
-
-              {/* මෙන්න ... තිත් 3 - එබුවහම විතරක් Menu එක */}
-              <button className="dots" onClick={() => setOpenMenuId(openMenuId === m.id ? null : m.id)}>•••</button>
-
-              {openMenuId === m.id && (
-                <div className="msg-menu">
-                  <button onClick={() => { setReplyTo(m); setOpenMenuId(null); }}>↩ Reply</button>
-                  <button onClick={() => copyMsg(m)}>📋 Copy</button>
-                  <button onClick={() => alert("Forwarded!")}>➡️ Forward</button>
-                  <button onClick={() => deleteMsg(m.id)}>🗑️ Delete</button>
-                </div>
-              )}
+      {/* MIDDLE */}
+      <div className="main">
+        {page === "Chat" ? (
+          <Chat chat={{ name: "Cahameee" }} />
+        ) : page === "Feed" ? (
+          <>
+            <div className="stories">
+              <div className="story">+<br/>Your Story</div>
+              <div className="story">M<br/>Mahesh</div>
+              <div className="story">N<br/>Nadee</div>
+              <div className="story">K<br/>Karuna</div>
             </div>
-          </div>
-        ))}
+            <div className="create-post"><input placeholder="What's on your mind, Mahesh?" /><button>Post</button></div>
+            {posts.map(p => (
+              <div key={p.id} className="post">
+                <div className="post-head"><div className="av">{p.user[0]}</div><div><b>{p.user}</b><br/><small>{p.time}</small></div></div>
+                <p>{p.text}</p>
+                <img src={p.img} alt="" />
+                <div className="post-actions">❤️ {p.likes} &nbsp; 💬 Comment &nbsp; ↗ Share</div>
+              </div>
+            ))}
+          </>
+        ) : (
+          <div className="empty-page"><h2>{page}</h2><p>Coming soon...</p></div>
+        )}
       </div>
 
-      {replyTo && <div className="reply-bar">Replying to: {replyTo.text} <button onClick={() => setReplyTo(null)}>✕</button></div>}
-
-      {/* ATTACH - පහලින් එන එක - Error නැතුව */}
-      {showAttach && (
-        <div className="attach-sheet">
-          <div className="drag" onClick={() => setShowAttach(false)}></div>
-          <button onClick={() => docRef.current.click()}>📄 Document</button>
-          <button onClick={() => photoRef.current.click()}>🖼️ Photos & videos</button>
-          <button onClick={() => photoRef.current.click()}>📷 Camera</button>
-        </div>
-      )}
-
-      <div className="chat-input">
-        <button onClick={() => setShowAttach(!showAttach)}>{showAttach ? "✕" : "+"}</button>
-        <input value={text} onChange={e => setText(e.target.value)} placeholder="Type a message" onKeyDown={e => e.key === "Enter" && send(text)} />
-        <button onClick={() => send(text)}>➤</button>
+      {/* RIGHT */}
+      <div className="rightbar">
+        <input placeholder="🔍 Search Hellma" className="search" />
+        <div className="card"><h3>Suggested for you</h3><p>👤 Nadeeka - Follow</p><p>👤 Karuna Ayya - Follow</p></div>
+        <div className="card"><h3>Trending</h3><p>#Hellma 🔥</p><p>#SriLanka</p></div>
       </div>
-
-      {/* මේ Input 2ක හැංගිලා තියෙන්නේ - මේවා නිසා තමයි කලින් Error ආවේ, දැන් පිටතින් තියෙනවා */}
-      <input type="file" ref={docRef} style={{ display: "none" }} onChange={e => onFile(e, false)} />
-      <input type="file" ref={photoRef} style={{ display: "none" }} accept="image/*,video/*" onChange={e => onFile(e, true)} />
     </div>
   );
 }
