@@ -5,8 +5,8 @@ export default function Chat({ chat }) {
   const [messages, setMessages] = useState([
     { id: 1, me: false, type: "text", text: "Hi", time: "2:13 PM" },
     { id: 2, me: true, type: "text", text: "Hi, how are you?", time: "2:14 PM" },
-    { id: 3, me: false, type: "text", text: "I love you!", time: "2:14 PM" },
   ]);
+
   const [text, setText] = useState("");
   const [isTyping, setIsTyping] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
@@ -17,83 +17,124 @@ export default function Chat({ chat }) {
   const timerRef = useRef(null);
   const bottomRef = useRef(null);
   const fileRef = useRef(null);
+  const streamRef = useRef(null);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (bottomRef.current) {
+      bottomRef.current.scrollIntoView({ behavior: "smooth" });
+    }
   }, [messages, isTyping]);
+
+  const getTime = () => {
+    return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  };
 
   const sendText = () => {
     if (!text.trim()) return;
-    setMessages(prev => [...prev, { id: Date.now(), me: true, type: "text", text: text, time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) }]);
+    setMessages((prev) => [...prev, { id: Date.now(), me: true, type: "text", text: text, time: getTime() }]);
     setText("");
     setIsTyping(true);
     setTimeout(() => {
       setIsTyping(false);
-      setMessages(prev => [...prev, { id: Date.now() + 1, me: false, type: "text", text: "Nice", time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) }]);
+      setMessages((prev) => [...prev, { id: Date.now() + 1, me: false, type: "text", text: "Nice", time: getTime() }]);
     }, 1500);
   };
 
   const startVoice = async () => {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      alert("Microphone not supported in this browser");
+      return;
+    }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
       const rec = new MediaRecorder(stream);
       recorderRef.current = rec;
       chunksRef.current = [];
-      rec.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
+      rec.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) {
+          chunksRef.current.push(e.data);
+        }
+      };
       rec.onstop = () => {
         const blob = new Blob(chunksRef.current, { type: "audio/webm" });
         const url = URL.createObjectURL(blob);
-        setMessages(prev => [...prev, { id: Date.now(), me: true, type: "voice", url: url, duration: recTime, time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) }]);
-        stream.getTracks().forEach(t => t.stop());
+        setMessages((prev) => [...prev, { id: Date.now(), me: true, type: "voice", url: url, time: getTime() }]);
+        if (streamRef.current) {
+          streamRef.current.getTracks().forEach((t) => t.stop());
+        }
         setRecTime(0);
       };
       rec.start();
       setIsRecording(true);
-      timerRef.current = setInterval(() => setRecTime(p => p + 1), 1000);
+      setRecTime(0);
+      timerRef.current = setInterval(() => {
+        setRecTime((p) => p + 1);
+      }, 1000);
     } catch (err) {
-      alert("Please allow microphone access.");
+      alert("Please allow microphone access");
     }
   };
 
   const stopVoice = () => {
-    clearInterval(timerRef.current);
+    if (timerRef.current) clearInterval(timerRef.current);
     setIsRecording(false);
-    recorderRef.current?.stop();
+    if (recorderRef.current && recorderRef.current.state !== "inactive") {
+      recorderRef.current.stop();
+    }
   };
 
   const cancelVoice = () => {
-    clearInterval(timerRef.current);
+    if (timerRef.current) clearInterval(timerRef.current);
     setIsRecording(false);
     setRecTime(0);
-    recorderRef.current?.stop();
+    chunksRef.current = [];
+    if (recorderRef.current && recorderRef.current.state !== "inactive") {
+      recorderRef.current.stop();
+    }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+    }
+    setMessages((prev) => prev.slice(0, prev.length));
   };
 
   const onFile = (e) => {
     const file = e.target.files[0];
     if (!file) return;
     const url = URL.createObjectURL(file);
-    setMessages(prev => [...prev, { id: Date.now(), me: true, type: "image", url: url, name: file.name, time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) }]);
+    setMessages((prev) => [...prev, { id: Date.now(), me: true, type: "image", url: url, time: getTime() }]);
+    e.target.value = "";
   };
 
-  const formatTime = (s) => `0:${s < 10 ? "0" + s : s}`;
+  const formatTime = (s) => {
+    if (s < 10) return "0:0" + s;
+    return "0:" + s;
+  };
 
   return (
     <div className="chat-page">
       <div className="chat-header">
-        <div className="chat-user"><div className="chat-av">C</div><div><b>{chat?.name || "Cahameee"}</b><br /><small>{isTyping ? "typing..." : "Online"}</small></div></div>
+        <div className="chat-user">
+          <div className="chat-av">C</div>
+          <div>
+            <b>{chat && chat.name ? chat.name : "Cahameee"}</b>
+            <br />
+            <small>{isTyping ? "typing..." : "Online"}</small>
+          </div>
+        </div>
         <div>Call Video Menu</div>
       </div>
 
       <div className="chat-body">
-        {messages.map(m => (
-          <div key={m.id} className={`msg-row ${m.me ? "me" : "other"}`}>
-            <div className={`bubble ${m.me ? "bubble-me" : "bubble-other"}`}>
+        {messages.map((m) => (
+          <div key={m.id} className={m.me ? "msg-row me" : "msg-row other"}>
+            <div className={m.me ? "bubble bubble-me" : "bubble bubble-other"}>
               {m.type === "text" && <span>{m.text}</span>}
               {m.type === "image" && <img src={m.url} className="chat-img" alt="" />}
               {m.type === "voice" && (
                 <div className="voice-bubble">
                   <audio controls src={m.url} />
-                  <small>Voice 0:{m.duration < 10 ? "0" + m.duration : m.duration}</small>
+                  <small>Voice message</small>
                 </div>
               )}
               <span className="msg-time">{m.time}</span>
@@ -104,7 +145,9 @@ export default function Chat({ chat }) {
         {isTyping && (
           <div className="msg-row other">
             <div className="bubble bubble-other typing-bubble">
-              <span className="dot"></span><span className="dot"></span><span className="dot"></span>
+              <span className="dot"></span>
+              <span className="dot"></span>
+              <span className="dot"></span>
             </div>
           </div>
         )}
@@ -114,7 +157,8 @@ export default function Chat({ chat }) {
       <div className="chat-input-area">
         {isRecording ? (
           <div className="recording-bar">
-            <span className="rec-dot">Recording</span> {formatTime(recTime)}
+            <span className="rec-dot">Recording</span>
+            <span>{formatTime(recTime)}</span>
             <button onClick={stopVoice} className="stop-btn">Stop and Send</button>
             <button onClick={cancelVoice} className="cancel-btn">X</button>
           </div>
@@ -124,8 +168,8 @@ export default function Chat({ chat }) {
             <input type="file" ref={fileRef} hidden accept="image/*" onChange={onFile} />
             <input
               value={text}
-              onChange={e => setText(e.target.value)}
-              onKeyDown={e => e.key === "Enter" && sendText()}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") sendText(); }}
               placeholder="Type a message..."
               className="chat-input"
             />
